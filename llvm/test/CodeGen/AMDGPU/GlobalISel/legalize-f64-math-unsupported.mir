@@ -1,0 +1,96 @@
+# RUN: llc -mtriple=amdgpu6.00-mesa-mesa3d -run-pass=legalizer -global-isel-abort=2 -pass-remarks-missed='gisel*' %s -filetype=null 2>&1 | FileCheck %s
+# RUN: llc -mtriple=amdgpu9.00-mesa-mesa3d -run-pass=legalizer -global-isel-abort=2 -pass-remarks-missed='gisel*' %s -filetype=null 2>&1 | FileCheck %s
+
+# There is no f64 sin, cos or pow instruction and no libcall to fall back on,
+# so these must fail to legalize rather than being lowered to a v_sin/v_cos_f64
+# that does not exist. Failing here also lets the fallback to SelectionDAG kick
+# in. G_FSINCOS is included because it lowers to G_FSIN/G_FCOS, so it inherits
+# the same restriction; the remark names the G_FCOS it lowered to.
+
+# CHECK: remark: <unknown>:0:0: unable to legalize instruction: %1:_(f64) = G_FSIN %0:_ (in function: test_fsin_s64)
+# CHECK: remark: <unknown>:0:0: unable to legalize instruction: %1:_(f64) = G_FCOS %0:_ (in function: test_fcos_s64)
+# CHECK: remark: <unknown>:0:0: unable to legalize instruction: %2:_(f64) = G_FCOS %0:_ (in function: test_fsincos_s64)
+# CHECK: remark: <unknown>:0:0: unable to legalize instruction: %5:_(f64) = G_FSIN %3:_ (in function: test_fsin_v2s64)
+# CHECK: remark: <unknown>:0:0: unable to legalize instruction: %5:_(f64) = G_FCOS %3:_ (in function: test_fcos_v2s64)
+# CHECK: remark: <unknown>:0:0: unable to legalize instruction: %8:_(f64) = G_FCOS %4:_ (in function: test_fsincos_v2s64)
+# CHECK: remark: <unknown>:0:0: unable to legalize instruction: %2:_(f64) = G_FPOW %0:_, %1:_ (in function: test_fpow_s64)
+
+---
+name: test_fsin_s64
+body: |
+  bb.0:
+    liveins: $vgpr0_vgpr1
+
+    %0:_(f64) = COPY $vgpr0_vgpr1
+    %1:_(f64) = G_FSIN %0
+    $vgpr0_vgpr1 = COPY %1
+...
+
+---
+name: test_fcos_s64
+body: |
+  bb.0:
+    liveins: $vgpr0_vgpr1
+
+    %0:_(f64) = COPY $vgpr0_vgpr1
+    %1:_(f64) = G_FCOS %0
+    $vgpr0_vgpr1 = COPY %1
+...
+
+---
+name: test_fsincos_s64
+body: |
+  bb.0:
+    liveins: $vgpr0_vgpr1
+
+    %0:_(f64) = COPY $vgpr0_vgpr1
+    %1:_(f64), %2:_(f64) = G_FSINCOS %0
+    $vgpr0_vgpr1 = COPY %1
+    $vgpr2_vgpr3 = COPY %2
+...
+
+---
+name: test_fsin_v2s64
+body: |
+  bb.0:
+    liveins: $vgpr0_vgpr1_vgpr2_vgpr3
+
+    %0:_(<2 x f64>) = COPY $vgpr0_vgpr1_vgpr2_vgpr3
+    %1:_(<2 x f64>) = G_FSIN %0
+    $vgpr0_vgpr1_vgpr2_vgpr3 = COPY %1
+...
+
+---
+name: test_fcos_v2s64
+body: |
+  bb.0:
+    liveins: $vgpr0_vgpr1_vgpr2_vgpr3
+
+    %0:_(<2 x f64>) = COPY $vgpr0_vgpr1_vgpr2_vgpr3
+    %1:_(<2 x f64>) = G_FCOS %0
+    $vgpr0_vgpr1_vgpr2_vgpr3 = COPY %1
+...
+
+---
+name: test_fsincos_v2s64
+body: |
+  bb.0:
+    liveins: $vgpr0_vgpr1_vgpr2_vgpr3
+
+    %0:_(<2 x f64>) = COPY $vgpr0_vgpr1_vgpr2_vgpr3
+    %1:_(<2 x f64>), %2:_(<2 x f64>) = G_FSINCOS %0
+    $vgpr0_vgpr1_vgpr2_vgpr3 = COPY %1
+    $vgpr4_vgpr5_vgpr6_vgpr7 = COPY %2
+...
+
+---
+name: test_fpow_s64
+body: |
+  bb.0:
+    liveins: $vgpr0_vgpr1, $vgpr2_vgpr3
+
+    %0:_(f64) = COPY $vgpr0_vgpr1
+    %1:_(f64) = COPY $vgpr2_vgpr3
+    %2:_(f64) = G_FPOW %0, %1
+    $vgpr0_vgpr1 = COPY %2
+...
