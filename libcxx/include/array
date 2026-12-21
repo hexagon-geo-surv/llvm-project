@@ -296,20 +296,30 @@ struct array {
   template <size_t>
   using __unpack = _Tp;
 
-  template <class _Self, class _Func, size_t... _Indices>
-  static constexpr __direct_invoke_result_t<_Func, __copy_cvref_t<_Self, __unpack<_Indices>>...>
-  __apply_impl(_Self&& __self, _Func&& __func, index_sequence<_Indices...>) noexcept(
-      __is_nothrow_invocable_v<_Func, __copy_cvref_t<_Self, __unpack<_Indices>>...>) {
-    return std::__invoke(
-        std::forward<_Func>(__func), std::forward<__copy_cvref_t<_Self, _Tp>>(__self.__elems_[_Indices])...);
+  template <class _Self, class _Func, class... _ExtraArgs, size_t... _Indices>
+  static constexpr __direct_invoke_result_t<_Func, __copy_cvref_t<_Self, __unpack<_Indices>>..., _ExtraArgs...>
+  __apply_impl(_Self&& __self, _Func&& __func, index_sequence<_Indices...>, _ExtraArgs&&... __extra_args) noexcept(
+      __is_nothrow_invocable_v<_Func, __copy_cvref_t<_Self, __unpack<_Indices>>..., _ExtraArgs...>) {
+    return std::__invoke(std::forward<_Func>(__func),
+                         std::forward<__copy_cvref_t<_Self, _Tp>>(__self.__elems_[_Indices])...,
+                         std::forward<_ExtraArgs>(__extra_args)...);
   }
 
-  template <class _Self, class _Func>
-  static constexpr auto __apply(_Self&& __self, _Func&& __func) noexcept(
-      noexcept(__apply_impl(std::forward<_Self>(__self), std::forward<_Func>(__func), make_index_sequence<_Size>())))
-      -> decltype(__apply_impl(
-          std::forward<_Self>(__self), std::forward<_Func>(__func), make_index_sequence<_Size>())) {
-    return __apply_impl(std::forward<_Self>(__self), std::forward<_Func>(__func), make_index_sequence<_Size>());
+  template <class _Self, class _Func, class... _ExtraArgs>
+  static constexpr auto __apply(_Self&& __self, _Func&& __func, _ExtraArgs&&... __extra_args) noexcept(noexcept(
+      __apply_impl(std::forward<_Self>(__self),
+                   std::forward<_Func>(__func),
+                   make_index_sequence<_Size>(),
+                   std::forward<_ExtraArgs>(__extra_args)...)))
+      -> decltype(__apply_impl(std::forward<_Self>(__self),
+                               std::forward<_Func>(__func),
+                               make_index_sequence<_Size>(),
+                               std::forward<_ExtraArgs>(__extra_args)...)) {
+    return __apply_impl(
+        std::forward<_Self>(__self),
+        std::forward<_Func>(__func),
+        make_index_sequence<_Size>(),
+        std::forward<_ExtraArgs>(__extra_args)...);
   }
 #endif
 };

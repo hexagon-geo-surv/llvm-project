@@ -431,15 +431,21 @@ private:
         second(std::forward<_Args2>(std::get<_I2>(__second_args))...) {}
 
 public:
-  template <class _Self, class _Func>
+  template <class _Self, class _Func, class... _ExtraArgs>
   static constexpr __direct_invoke_result_t<_Func,
                                             __copy_cvref_t<_Self, first_type>,
-                                            __copy_cvref_t<_Self, second_type>>
-  __apply(_Self&& __self, _Func&& __func) noexcept(
-      __is_nothrow_invocable_v<_Func, __copy_cvref_t<_Self, first_type>, __copy_cvref_t<_Self, second_type>>) {
-    return std::__invoke(std::forward<_Func>(__func),
-                         std::forward<__copy_cvref_t<_Self, first_type>>(__self.first),
-                         std::forward<__copy_cvref_t<_Self, second_type>>(__self.second));
+                                            __copy_cvref_t<_Self, second_type>,
+                                            _ExtraArgs...>
+  __apply(_Self&& __self, _Func&& __func, _ExtraArgs&&... __extra_args) noexcept(
+      __is_nothrow_invocable_v<_Func,
+                               __copy_cvref_t<_Self, first_type>,
+                               __copy_cvref_t<_Self, second_type>,
+                               _ExtraArgs...>) {
+    return std::__invoke(
+        std::forward<_Func>(__func),
+        std::forward<__copy_cvref_t<_Self, first_type>>(__self.first),
+        std::forward<__copy_cvref_t<_Self, second_type>>(__self.second),
+        std::forward<_ExtraArgs>(__extra_args)...);
   }
 #endif
 };
